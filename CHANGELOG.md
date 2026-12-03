@@ -1,3 +1,19 @@
+## 3.9.5
+
+### Improvements
+
+- **Patch 12.1.7** — Updated for the current game patch.
+
+### Bug Fixes
+
+- **Cooldowns in Combat** — After Blizzard's 12.1.7 changes, icons once again desaturate, drop their ready glow, use your on-cooldown opacity and stay hidden when ready while a spell is on cooldown, and swipes and charge cooldowns show again.
+- **Dynamic Cooldowns** — Icons slide over as soon as a cooldown icon hides or comes back.
+- **Cooldown Reminder** — Reminder sounds play again.
+- **Totem Icons** — Totem slot icons light up and clear correctly, with no leftover glow on an empty slot.
+- **Totem Duration Override** — When the totem ends, the spell's own cooldown shows right away.
+- **Aura Group Icons** — Fixed a Lua error on Spell-ID Aura Group icons.
+- **Lua Errors** — Fixed the error messages that started with patch 12.1.7.
+
 ## 3.9.4
 
 ### New Features

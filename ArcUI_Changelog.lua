@@ -29,6 +29,27 @@ local C_DESC  = "ffb0b0b0"  -- entry description
 -- ===================================================================
 CL.versions = {
   {
+    version = "3.9.5",
+    sections = {
+      {
+        header = "Improvements", color = C_IMP, items = {
+          { title = "Patch 12.1.7", desc = "Updated for the current game patch." },
+        },
+      },
+      {
+        header = "Bug Fixes", color = C_FIX, items = {
+          { title = "Cooldowns in Combat", desc = "After Blizzard's 12.1.7 changes, icons once again desaturate, drop their ready glow, use your on-cooldown opacity and stay hidden when ready while a spell is on cooldown, and swipes and charge cooldowns show again." },
+          { title = "Dynamic Cooldowns", desc = "Icons slide over as soon as a cooldown icon hides or comes back." },
+          { title = "Cooldown Reminder", desc = "Reminder sounds play again." },
+          { title = "Totem Icons", desc = "Totem slot icons light up and clear correctly, with no leftover glow on an empty slot." },
+          { title = "Totem Duration Override", desc = "When the totem ends, the spell's own cooldown shows right away." },
+          { title = "Aura Group Icons", desc = "Fixed a Lua error on Spell-ID Aura Group icons." },
+          { title = "Lua Errors", desc = "Fixed the error messages that started with patch 12.1.7." },
+        },
+      },
+    },
+  },
+  {
     version = "3.9.4",
     sections = {
       {

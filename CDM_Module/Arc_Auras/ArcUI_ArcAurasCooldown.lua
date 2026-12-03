@@ -337,7 +337,7 @@ local function EnsureShadowFrames(fd)
         -- has re-fed the NEXT charge first: still recharging = intermediate
         -- charge (play); landed full = final charge — the READY transition
         -- alert in _ASV covers that instead.
-        w:HookScript("OnCooldownDone", function()
+        ns.CooldownScripts.Hook(w, "OnCooldownDone", function()
             C_Timer.After(0.1, function()
                 if fd.isCustomTimer or fd.isCustomTotem then return end
                 local settings = ArcAuras.GetCachedSettings and ArcAuras.GetCachedSettings(fd.arcID)
@@ -345,8 +345,8 @@ local function EnsureShadowFrames(fd)
                 if not ca then return end
                 local CAA = ns.CDMAuraAlerts
                 if not (CAA and CAA.QueueCooldownAlert) then return end
-                local m = fd._arcShadowCD and fd._arcShadowCD:IsShown() or false
-                local c = fd._arcShadowCharge and fd._arcShadowCharge:IsShown() or false
+                local m = ns.CooldownScripts.Shown(fd._arcShadowCD)
+                local c = ns.CooldownScripts.Shown(fd._arcShadowCharge)
                 if (not m) and c then
                     local s, x = CAA.ResolveAlertPair(ca, "charge")
                     CAA.QueueCooldownAlert("arc|" .. tostring(fd.arcID) .. "#charge",
@@ -380,6 +380,9 @@ local function FeedShadows(fd)
     -- on the override spell for proc/replacement/transform spells.
     local sid = EffectiveSIDFor(fd)
     if sid ~= fd.spellID then IndexOverrideArcID(sid, fd.arcID) end
+    -- their IsShown turns secret once fed; Shown answers from this spell then
+    ns.CooldownScripts.Tag(fd._arcShadowCD, sid, "main")
+    ns.CooldownScripts.Tag(fd._arcShadowCharge, sid, "charge")
 
     if C_Spell.GetSpellCooldownDuration then
         local dur = C_Spell.GetSpellCooldownDuration(sid, true)
@@ -483,21 +486,21 @@ local function GetCooldownState(spellID, isChargeSpell, callerFd)
     end
 
     -- Custom totem-slot frame: "active" = a totem occupies the slot. State
-    -- comes from the totem engine (GetTotemDuration → Cooldown:IsShown), not
-    -- spell shadow frames; totems never "recharge".
+    -- comes from the totem engine, not spell shadow frames; totems never
+    -- "recharge". Flipped like timers: a live totem is the ready ("Active") look.
     if fd.isCustomTotem then
         if ns.ArcAurasTotems and ns.ArcAurasTotems.IsSlotActive then
-            return ns.ArcAurasTotems.IsSlotActive(fd.arcID) or false, false
+            return not ns.ArcAurasTotems.IsSlotActive(fd.arcID), false
         end
-        return false, false
+        return true, false
     end
 
     if not fd._arcShadowCD or not fd._arcShadowCharge then
         return false, false
     end
 
-    local mainShown   = fd._arcShadowCD:IsShown()     or false
-    local chargeShown = fd._arcShadowCharge:IsShown() or false
+    local mainShown   = ns.CooldownScripts.Shown(fd._arcShadowCD)
+    local chargeShown = ns.CooldownScripts.Shown(fd._arcShadowCharge)
 
     if isChargeSpell then
         local isDepleted   = mainShown and chargeShown
@@ -665,21 +668,21 @@ local _ASV = function(fd, isOnCD, passedSettings, passedIsRecharging)
                 if newS == "full" then
                     local s, x = CAA.ResolveAlertPair(ca, "ready")
                     CAA.QueueCooldownAlert(key .. "#ready", s, x, ca.channel, function()
-                        local m = fd._arcShadowCD and fd._arcShadowCD:IsShown() or false
-                        local c = fd._arcShadowCharge and fd._arcShadowCharge:IsShown() or false
+                        local m = ns.CooldownScripts.Shown(fd._arcShadowCD)
+                        local c = ns.CooldownScripts.Shown(fd._arcShadowCharge)
                         return (not m) and (not c)
                     end)
                 elseif newS == "empty" then
                     local s, x = CAA.ResolveAlertPair(ca, "cooldown")
                     CAA.QueueCooldownAlert(key .. "#oncd", s, x, ca.channel, function()
-                        return (fd._arcShadowCD and fd._arcShadowCD:IsShown()) == true
+                        return (ns.CooldownScripts.Shown(fd._arcShadowCD)) == true
                     end)
                 elseif newS == "recharging" and prevS == "full" then
                     -- ON COOLDOWN (RECHARGING): charge spent, spell still castable
                     local s, x = CAA.ResolveAlertPair(ca, "recharging")
                     CAA.QueueCooldownAlert(key .. "#recharging", s, x, ca.channel, function()
-                        local m = fd._arcShadowCD and fd._arcShadowCD:IsShown() or false
-                        local c = fd._arcShadowCharge and fd._arcShadowCharge:IsShown() or false
+                        local m = ns.CooldownScripts.Shown(fd._arcShadowCD)
+                        local c = ns.CooldownScripts.Shown(fd._arcShadowCharge)
                         return (not m) and c
                     end)
                 elseif newS == "recharging" and prevS == "empty" then
@@ -688,8 +691,8 @@ local _ASV = function(fd, isOnCD, passedSettings, passedIsRecharging)
                     -- expiry; same queue key dedupes when both fire).
                     local s, x = CAA.ResolveAlertPair(ca, "charge")
                     CAA.QueueCooldownAlert(key .. "#charge", s, x, ca.channel, function()
-                        local m = fd._arcShadowCD and fd._arcShadowCD:IsShown() or false
-                        local c = fd._arcShadowCharge and fd._arcShadowCharge:IsShown() or false
+                        local m = ns.CooldownScripts.Shown(fd._arcShadowCD)
+                        local c = ns.CooldownScripts.Shown(fd._arcShadowCharge)
                         return (not m) and c
                     end)
                 end
@@ -1164,12 +1167,12 @@ local _ASV = function(fd, isOnCD, passedSettings, passedIsRecharging)
         if ArcAuras.NotifyStateChanged then
             ArcAuras.NotifyStateChanged(arcID, isOnCD, 0, 0)
         end
-        -- Dynamic Cooldowns: a charge spell crosses its collapse boundary (last
-        -- charge spent / first charge restored) without the visible Cooldown's
-        -- IsShown() flipping — the recharge swipe stays up — so ns.FrameActive
-        -- misses it. Notify the layout directly (it dedupes on the rendered-alpha
-        -- bucket and only acts for frames in a Dynamic Cooldowns group).
-        if fd.isChargeSpell then
+        -- Dynamic Cooldowns: tell the layout whenever the collapse alpha may have
+        -- changed. Cooldown show/hide edges cannot be relied on (charge spells
+        -- cross the depleted boundary without one; a secret-fed Cooldown's edges
+        -- can come late or not at all). The layout dedupes on the rendered-alpha
+        -- bucket and coalesces, so a call with no crossing costs nothing.
+        do
             local DL = ns.CDMGroups and ns.CDMGroups.DynamicLayout
             if DL and DL.NotifyCooldownCollapseChanged then
                 DL.NotifyCooldownCollapseChanged(frame)
@@ -1242,7 +1245,8 @@ _FeedCooldownFn = function(fd)
         local active = ns.ArcAurasTotems and ns.ArcAurasTotems.FeedSlot
             and ns.ArcAurasTotems.FeedSlot(fd.arcID) or false
         UpdateChargeText(fd, settings)
-        ApplySpellStateVisuals(fd, active, settings, false)
+        -- the argument is isOnCD: a live totem is the ready ("Active") look
+        ApplySpellStateVisuals(fd, not active, settings, false)
         return
     end
 
@@ -2164,8 +2168,8 @@ local _onEventFn = function(self, event, arg1, arg2, arg3, arg4)
         ForEachFDForSpell(castSpellID, function(castFd)
             if castFd.isChargeSpell and castFd.maxCharges == 2
                and castFd._arcShadowCD and castFd._arcShadowCharge
-               and not castFd._arcShadowCD:IsShown() then
-                if castFd._arcShadowCharge:IsShown() then
+               and not ns.CooldownScripts.Shown(castFd._arcShadowCD) then
+                if ns.CooldownScripts.Shown(castFd._arcShadowCharge) then
                     castFd._arcICDCastToZero = true
                 else
                     castFd._arcICDCastToZero = nil

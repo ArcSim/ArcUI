@@ -1621,8 +1621,9 @@ local function CreateReadyShadowForBar(barData)
   cd:SetHideCountdownNumbers(true)
   cd:SetAlpha(0)
   -- OnHide fires immediately when cooldown expires — use for instant hide response
-  -- OnCooldownDone is deferred 0.1s (IsShown not updated yet) so we skip it
-  cd:HookScript("OnHide", function()
+  -- OnCooldownDone is deferred 0.1s (IsShown not updated yet) so we skip it.
+  -- Hooked on a child driver: a scripted Cooldown refuses secret durations.
+  ns.CooldownScripts.Hook(cd, "OnHide", function()
     if barData._arcFeedingReadyShadow and barData._arcFeedingReadyShadow > 0 then return end
     if barData.chargeSlots then
       -- Charge bar
@@ -1683,8 +1684,8 @@ local function CreateChargeShadowForBar(barData)
     if barData._arcFeedingChargeShadow and barData._arcFeedingChargeShadow > 0 then return end
     if UpdateChargeBar then UpdateChargeBar(barData) end
   end
-  cd:HookScript("OnShow", OnShadowStateChanged)
-  cd:HookScript("OnHide", OnShadowStateChanged)
+  ns.CooldownScripts.Hook(cd, "OnShow", OnShadowStateChanged)
+  ns.CooldownScripts.Hook(cd, "OnHide", OnShadowStateChanged)
   return cd
 end
 

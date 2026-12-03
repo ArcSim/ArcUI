@@ -95,15 +95,23 @@ local function ResolveIcon(frame)
     return t
 end
 
--- Returns the slot's live durObj if a totem currently occupies it, else nil.
--- Non-secret: feed into the probe Cooldown (clearIfZero) then read IsShown().
-local function SlotActiveDurObj(slot)
-    if not GetTotemDuration then return nil end
+-- The slot's live durObj plus whether a totem occupies it: true / false when
+-- the game lets us read it, nil when it is secret. GetTotemDuration never
+-- returns nil (an empty slot gives a zero-length duration), so the object alone
+-- proves nothing; the probe Cooldown's IsShown and haveTotem are both secret
+-- while the totem slot is.
+local function SlotState(slot)
+    if not GetTotemDuration then return nil, false end
     local durObj = GetTotemDuration(slot)
-    if not durObj then return nil end
+    if not durObj then return nil, false end
     probeCD:SetCooldownFromDurationObject(durObj, true)
-    if probeCD:IsShown() then return durObj end
-    return nil
+    local shown = probeCD:IsShown()
+    if not (issecretvalue and issecretvalue(shown)) then return durObj, shown == true end
+    if GetTotemInfo then
+        local have = GetTotemInfo(slot)
+        if not (issecretvalue and issecretvalue(have)) then return durObj, have == true end
+    end
+    return durObj, nil
 end
 
 -- ── cooldown push + re-assert hooks (mirror ignoreAuraOverride) ─────────────
@@ -156,6 +164,20 @@ local function InstallHooks(frame)
             if pf._arcDurOvActive then Reassert(pf, "reassert-cdm-clear") end
         end)
     end
+    -- Totem mode: the totem duration we show running out is the totem ending,
+    -- the one end signal left when the slot reads secret. Checked a frame later
+    -- so a re-push in the same frame wins; a slot that still reads occupied
+    -- keeps it running. Driver hook: a scripted Cooldown refuses secret pushes.
+    ns.CooldownScripts.Hook(cd, "OnCooldownDone", function()
+        local pf = cd._arcDurOvParent
+        if not (pf and pf._arcDurOvActive and pf._arcDurOvSlot) then return end
+        C_Timer.After(0, function()
+            local slot = pf._arcDurOvActive and pf._arcDurOvSlot
+            if not slot then return end
+            local _, occupied = SlotState(slot)
+            if occupied ~= true then EndOverride(pf, true) end
+        end)
+    end)
 end
 
 -- ── appearance (aura-active treatment, reusing CDMEnhance's _arc levers) ────
@@ -507,20 +529,30 @@ local function OnCastSuccess(spellID)
 end
 
 local function OnTotemUpdate(slot)
-    -- Correlate a fresh totem-spell cast to this newly-occupied slot.
+    -- Correlate a fresh totem-spell cast to this newly-occupied slot. A slot
+    -- update right after our cast is our totem unless the slot reads empty.
+    local started
     if pendingFrame and pendingTime and (GetTime() - pendingTime) <= CORRELATE_WINDOW then
-        local durObj = SlotActiveDurObj(slot)
-        if durObj and enabled[pendingFrame] then
+        local durObj, occupied = SlotState(slot)
+        if durObj and occupied ~= false and enabled[pendingFrame] then
             pendingFrame._arcDurOvSlot = slot
             StartOverride(pendingFrame, durObj)
+            started = pendingFrame
             pendingFrame, pendingTime = nil, nil
         end
     end
-    -- Refresh / expire any active totem override bound to this slot.
+    -- Refresh / expire any active totem override bound to this slot. When the
+    -- slot is secret, push its live duration: a zero one ends the shown timer,
+    -- and the Cooldown finishing ends the override (InstallHooks).
     for frame, entry in pairs(enabled) do
-        if entry.mode == "totem" and frame._arcDurOvActive and frame._arcDurOvSlot == slot then
-            local durObj = SlotActiveDurObj(slot)
-            if durObj then StartOverride(frame, durObj) else EndOverride(frame, true) end
+        if entry.mode == "totem" and frame._arcDurOvActive and frame._arcDurOvSlot == slot
+           and frame ~= started then
+            local durObj, occupied = SlotState(slot)
+            if occupied == false or not durObj then
+                EndOverride(frame, true)
+            else
+                StartOverride(frame, durObj)
+            end
         end
     end
 end
@@ -982,6 +1014,8 @@ function DO.RefreshAll()
         if not (cfg and cfg.enabled) then return end
         if cfg.mode == "aura" then return end   -- aura source is source-watched by the conditions layer, not cast-triggered
         nowEnabled[frame] = BuildEntry(cdID, spellID, isArc, cfg, s)
+        -- hooks now, normally out of combat, not at the first override mid-fight
+        InstallHooks(frame)
         spellToFrames[spellID] = spellToFrames[spellID] or {}
         spellToFrames[spellID][frame] = true
     end

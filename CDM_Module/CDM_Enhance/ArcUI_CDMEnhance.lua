@@ -3868,8 +3868,8 @@ ApplyIconStyle = function(frame, cdID)
               if userWantsSwipe and cfg.cooldownSwipe.swipeWaitForNoCharges and pf._arcIsChargeSpellCached then
                 local mainShadow = pf._arcCDMShadowCooldown
                 local chargeShadow = pf._arcCDMChargeShadow
-                local mainShown = mainShadow and mainShadow:IsShown() or false
-                local chargeShown = chargeShadow and chargeShadow:IsShown() or false
+                local mainShown = ns.CooldownScripts.Shown(mainShadow)
+                local chargeShown = ns.CooldownScripts.Shown(chargeShadow)
                 if chargeShown and not mainShown then
                   -- Recharging: suppress swipe regardless of CDM's request
                   if drawSwipe then
@@ -4107,7 +4107,7 @@ ApplyIconStyle = function(frame, cdID)
           -- intentionally sets forceDesat=0 for DEPLETED (isRecharging=true in depleted),
           -- so the staleness check incorrectly clears it.
           if forceValue == 0 and not pf._arcIgnoreAuraOverride
-             and pf._arcCDMShadowCooldown and pf._arcCDMShadowCooldown:IsShown() then
+             and ns.CooldownScripts.Shown(pf._arcCDMShadowCooldown) then
             pf._arcForceDesatValue = nil
             pf._arcLastDesatHookAction = "FORCE_STALE_CLEAR"
             -- Let CDM's native desat go through unmodified
@@ -4205,7 +4205,7 @@ ApplyIconStyle = function(frame, cdID)
           if forceValue ~= nil then
             -- Staleness check: skip for IAO frames — they own desat entirely.
             if forceValue == 0 and not pf._arcIgnoreAuraOverride
-               and pf._arcCDMShadowCooldown and pf._arcCDMShadowCooldown:IsShown() then
+               and ns.CooldownScripts.Shown(pf._arcCDMShadowCooldown) then
               pf._arcForceDesatValue = nil
               pf._arcLastDesatHookAction = "FORCE_STALE_CLEAR"
               -- Let CDM's native desat go through unmodified

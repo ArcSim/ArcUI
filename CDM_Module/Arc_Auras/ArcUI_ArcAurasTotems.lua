@@ -129,10 +129,9 @@ end
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- Feed the visible cooldown + icon from the live totem slot. Returns isActive
--- (a totem currently occupies the slot) as a NON-SECRET bool derived from the
--- cooldown widget's IsShown() after the durObj feed (zero-span → auto-hidden →
--- empty). Never compares or stores a secret value.
-function Totems.FeedSlot(arcID)
+-- (a totem currently occupies the slot) as a plain bool. Never compares or
+-- stores a secret value. fromDone = called because the shown timer finished.
+function Totems.FeedSlot(arcID, fromDone)
     local entry = Totems.frames[arcID]
     if not entry or not entry.frame then return false end
     local frame = entry.frame
@@ -140,21 +139,39 @@ function Totems.FeedSlot(arcID)
     local cd    = frame.Cooldown
     if not cd then return false end
 
-    -- Feed the swipe from the secret-safe duration OBJECT. GetTotemDuration
-    -- returns NOTHING for an empty slot, and a DurationObject when a totem is
-    -- present (its fields are secret, but the reference itself is a normal,
-    -- nil-testable userdata). We NEVER read GetTotemInfo's `haveTotem` — it is a
-    -- SECRET BOOLEAN and `if haveTotem then` throws under taint. Active state is
-    -- taken from the cooldown widget's IsShown() (a non-secret bool), exactly
-    -- the custom-icon shadow approach.
+    -- Feed the swipe from the duration OBJECT (secret-safe sink). It never
+    -- comes back nil: an empty slot gives a zero-length one, which clears.
     local durObj = GetTotemDuration and GetTotemDuration(slot)
+    entry._feeding, entry._finishedInFeed = true, nil
     if durObj then
         cd:SetCooldownFromDurationObject(durObj, true)  -- clearIfZero → empty auto-hides
     else
         cd:Clear()
     end
+    entry._feeding = nil
 
-    local active = cd:IsShown() and true or false
+    -- Occupied? The fed Cooldown's IsShown, else haveTotem, when readable. Both
+    -- are secret while the totem slot is: then the shown timer finishing means
+    -- gone, an update right after a cast means placed or refreshed, and
+    -- anything else keeps the last state (the server's update for an expiry
+    -- often lands after the timer already finished here).
+    local active
+    local shown = cd:IsShown()
+    if not (issecretvalue and issecretvalue(shown)) then
+        active = shown == true
+    else
+        local have = GetTotemInfo and GetTotemInfo(slot)
+        if GetTotemInfo and not (issecretvalue and issecretvalue(have)) then
+            active = have == true
+        elseif fromDone or entry._finishedInFeed then
+            active = false
+        elseif Totems._lastCast and (GetTime() - Totems._lastCast) <= 1 then
+            active = true
+        else
+            active = entry.active == true
+        end
+    end
+    entry.active = active
 
     -- Icon: live totem icon when active, generic placeholder when empty. The
     -- icon from GetTotemInfo is a secret fileID when the slot is secret, but
@@ -187,20 +204,22 @@ end
 function Totems.IsSlotActive(arcID)
     local entry = Totems.frames[arcID]
     if not entry or not entry.frame or not entry.frame.Cooldown then return false end
-    return entry.frame.Cooldown:IsShown() and true or false
+    local shown = entry.frame.Cooldown:IsShown()
+    if issecretvalue and issecretvalue(shown) then return entry.active == true end
+    return shown == true
 end
 
 -- Refresh one slot: feed + run the visual pipeline. Mirrors the timer's
 -- ApplyVisuals, including the transition cache-clear so an active/inactive
 -- flip is never skipped by the alpha/state dedup memo (the same class of bug
 -- we fixed for custom timers).
-function Totems.RefreshSlot(arcID)
+function Totems.RefreshSlot(arcID, fromDone)
     local entry = Totems.frames[arcID]
     if not entry then return end
     local fd = entry.fd
     if not fd then return end
 
-    local active = Totems.FeedSlot(arcID)
+    local active = Totems.FeedSlot(arcID, fromDone)
 
     if fd._arcLastTotemActive ~= active then
         fd._arcLastTotemActive = active
@@ -305,8 +324,11 @@ function Totems.CreateSlotFrame(slot)
 
     -- OnCooldownDone: when a totem expires (swipe completes) flip to empty.
     if frame.Cooldown then
-        frame.Cooldown:SetScript("OnCooldownDone", function()
-            Totems.RefreshSlot(arcID)
+        -- on a child driver: a scripted Cooldown refuses secret durations
+        ns.CooldownScripts.Set(frame.Cooldown, "OnCooldownDone", function()
+            local e = Totems.frames[arcID]
+            if e and e._feeding then e._finishedInFeed = true return end
+            Totems.RefreshSlot(arcID, true)
         end)
     end
 
@@ -338,7 +360,7 @@ function Totems.CreateSlotFrame(slot)
     -- iterated by many spell-pipeline loops that call C_Spell.GetSpellCharges /
     -- GetCooldownState(fd.spellID) etc. — all of which assume a non-nil spellID
     -- and would error on a totem (no spellID). The totem module owns its own
-    -- refresh and applies visuals by calling ApplySpellStateVisuals(fd, active)
+    -- refresh and applies visuals by calling ApplySpellStateVisuals(fd, not active)
     -- directly (safe with nil spellID — its usability lookup early-returns).
 
     local entry = { slot = slot, frame = frame, fd = fd, arcID = arcID }
@@ -357,7 +379,7 @@ function Totems.DestroySlotFrame(slot)
     if not entry then return end
 
     if entry.frame and entry.frame.Cooldown then
-        entry.frame.Cooldown:SetScript("OnCooldownDone", nil)
+        ns.CooldownScripts.Set(entry.frame.Cooldown, "OnCooldownDone", nil)
         entry.frame.Cooldown:Clear()
     end
 
@@ -567,6 +589,8 @@ local evFrame = CreateFrame("Frame")
 evFrame:RegisterEvent("PLAYER_LOGIN")
 evFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 evFrame:RegisterEvent("PLAYER_TOTEM_UPDATE")
+-- a totem update right after a cast is a placement (used while the slot is secret)
+evFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 evFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
 
 -- LOGIN REBUILD MUST WAIT FOR THE POSITION STORE.
@@ -606,6 +630,10 @@ local function RebuildWhenStoreReady()
 end
 
 evFrame:SetScript("OnEvent", function(self, event, arg1)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        Totems._lastCast = GetTime()
+        return
+    end
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         RebuildWhenStoreReady()
         return

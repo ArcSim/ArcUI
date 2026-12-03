@@ -358,8 +358,8 @@ end
 local function CDAlertLiveVerify(frame, expected)
   return function()
     if not frame._arcEnhanced then return false end
-    local m = frame._arcCDMShadowCooldown and frame._arcCDMShadowCooldown:IsShown() or false
-    local c = frame._arcCDMChargeShadow   and frame._arcCDMChargeShadow:IsShown()   or false
+    local m = ns.CooldownScripts.Shown(frame._arcCDMShadowCooldown)
+    local c = ns.CooldownScripts.Shown(frame._arcCDMChargeShadow)
     return CDAlertState(m, c) == expected
   end
 end
@@ -422,8 +422,8 @@ local function DispatchAfterShadowUpdate(frame)
   -- 2026-08-30). The classifier keeps its own baseline and the queue re-reads
   -- LIVE shadow state 0.15s later, which absorbs any GCD-window transient.
   do
-    local newMain   = shadowCD    and shadowCD:IsShown()    or false
-    local newCharge = chargeShadow and chargeShadow:IsShown() or false
+    local newMain   = ns.CooldownScripts.Shown(shadowCD)
+    local newCharge = ns.CooldownScripts.Shown(chargeShadow)
     EvaluateCooldownAlerts(frame, cachedCfg, newMain, newCharge)
     if not frame._arcLastIsOnGCD then
       frame._arcLastShadowShown = newMain
@@ -437,17 +437,7 @@ local function DispatchAfterShadowUpdate(frame)
   if frame._arcCLHasText and ns.CustomLabel and ns.CustomLabel.UpdateVisibility then
     ns.CustomLabel.UpdateVisibility(frame)
   end
-  -- Dynamic Cooldowns: a charge spell changes its collapse alpha at the depleted
-  -- boundary (last charge spent / first charge restored) WITHOUT frame.Cooldown:
-  -- IsShown() flipping — the recharge swipe stays up across it — so ns.FrameActive
-  -- never fires the layout reflow there. Notify the layout directly (it dedupes on
-  -- the rendered-alpha bucket and only acts for frames in a Dynamic Cooldowns group).
-  if frame._arcIsChargeSpellCached then
-    local DL = ns.CDMGroups and ns.CDMGroups.DynamicLayout
-    if DL and DL.NotifyCooldownCollapseChanged then
-      DL.NotifyCooldownCollapseChanged(frame)
-    end
-  end
+  -- Dynamic Cooldowns is told from the ApplyCooldownStateVisuals export (INSTALL).
 end
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -478,8 +468,8 @@ local function PostGCDRefresh(frame)
   -- from the freshly-fed shadows directly, then dispatch.
   local shadowCD     = frame._arcCDMShadowCooldown
   local chargeShadow = frame._arcCDMChargeShadow
-  frame._arcLastShadowShown = shadowCD    and shadowCD:IsShown()    or false
-  frame._arcLastChargeShown = chargeShadow and chargeShadow:IsShown() or false
+  frame._arcLastShadowShown = ns.CooldownScripts.Shown(shadowCD)
+  frame._arcLastChargeShown = ns.CooldownScripts.Shown(chargeShadow)
   DispatchAfterShadowUpdate(frame)
   -- Visible widget: re-push the stripped read (mirrors the GCDFilter hook's
   -- own-push body and its skip conditions).
@@ -555,9 +545,11 @@ local function EnsureShadowCooldown(frame)
     local function shadowOnDone()
       C_Timer.After(0.1, function() DispatchAfterShadowUpdate(frame) end)
     end
-    frame._arcCDMShadowCooldown:HookScript("OnShow",        _Track and _Track("CooldownState.ShadowOnShow",        shadowOnShow)        or shadowOnShow)
-    frame._arcCDMShadowCooldown:HookScript("OnHide",        _Track and _Track("CooldownState.ShadowOnHide",        shadowOnHide)        or shadowOnHide)
-    frame._arcCDMShadowCooldown:HookScript("OnCooldownDone",_Track and _Track("CooldownState.ShadowOnCooldownDone",shadowOnDone)        or shadowOnDone)
+    -- child driver, not the Cooldown: a scripted Cooldown refuses secret durations
+    local CS = ns.CooldownScripts
+    CS.Hook(frame._arcCDMShadowCooldown, "OnShow",         _Track and _Track("CooldownState.ShadowOnShow",        shadowOnShow)        or shadowOnShow)
+    CS.Hook(frame._arcCDMShadowCooldown, "OnHide",         _Track and _Track("CooldownState.ShadowOnHide",        shadowOnHide)        or shadowOnHide)
+    CS.Hook(frame._arcCDMShadowCooldown, "OnCooldownDone", _Track and _Track("CooldownState.ShadowOnCooldownDone",shadowOnDone)        or shadowOnDone)
 
     -- Hook CDM's visible Cooldown:Clear — fires at exact CD expiry moment, very low frequency.
     -- From the log: Cooldown:Clear fires ~16x vs 693 SPELL_UPDATE_COOLDOWN events.
@@ -671,7 +663,7 @@ local function EnsureShadowCooldown(frame)
         end
         if a3 == 133 and fOnGCD == true and fOnActual == false then
           local shadow = frame._arcCDMShadowCooldown
-          if shadow and shadow:IsShown() then
+          if ns.CooldownScripts.Shown(shadow) then
             -- Non-charge frames (DesatLab-proven): this claim fires during
             -- the tail re-bucketing transient too — instant clears here
             -- reverted every desat write within ~30ms. Schedule the settled
@@ -738,7 +730,7 @@ local function EnsureShadowCooldown(frame)
         if issecretvalue and issecretvalue(sOnGCD) then return end
         if sOnGCD ~= true then return end
         local shadow = self._arcCDMShadowCooldown
-        if not shadow or not shadow:IsShown() then return end
+        if not ns.CooldownScripts.Shown(shadow) then return end
         -- Non-charge frames (DesatLab-proven): CDM's GCD claim also fires
         -- during the tail transient — clearing on it was the second desat-
         -- revert vector. Boundary-correct via POSTGCD instead of trusting it.
@@ -847,8 +839,8 @@ local function EnsureShadowCooldown(frame)
         local cfg = frame._arcCfg
         local ca = cfg and cfg.cooldownAlerts
         if ca and ns.CDMAuraAlerts and ns.CDMAuraAlerts.QueueCooldownAlert then
-          local m = frame._arcCDMShadowCooldown and frame._arcCDMShadowCooldown:IsShown() or false
-          local c = frame._arcCDMChargeShadow   and frame._arcCDMChargeShadow:IsShown()   or false
+          local m = ns.CooldownScripts.Shown(frame._arcCDMShadowCooldown)
+          local c = ns.CooldownScripts.Shown(frame._arcCDMChargeShadow)
           if (not m) and c then
             local s, x = ns.CDMAuraAlerts.ResolveAlertPair(ca, "charge")
             ns.CDMAuraAlerts.QueueCooldownAlert(tostring(frame) .. "#charge",
@@ -857,9 +849,10 @@ local function EnsureShadowCooldown(frame)
         end
       end)
     end
-    frame._arcCDMChargeShadow:HookScript("OnShow",        _Track2 and _Track2("CooldownState.ChargeOnShow",        chargeOnShow) or chargeOnShow)
-    frame._arcCDMChargeShadow:HookScript("OnHide",        _Track2 and _Track2("CooldownState.ChargeOnHide",        chargeOnHide) or chargeOnHide)
-    frame._arcCDMChargeShadow:HookScript("OnCooldownDone",_Track2 and _Track2("CooldownState.ChargeOnCooldownDone",chargeOnDone) or chargeOnDone)
+    local CS = ns.CooldownScripts
+    CS.Hook(frame._arcCDMChargeShadow, "OnShow",         _Track2 and _Track2("CooldownState.ChargeOnShow",        chargeOnShow) or chargeOnShow)
+    CS.Hook(frame._arcCDMChargeShadow, "OnHide",         _Track2 and _Track2("CooldownState.ChargeOnHide",        chargeOnHide) or chargeOnHide)
+    CS.Hook(frame._arcCDMChargeShadow, "OnCooldownDone", _Track2 and _Track2("CooldownState.ChargeOnCooldownDone",chargeOnDone) or chargeOnDone)
 
     -- SPELL_UPDATE_CHARGES removed — simple 2-event approach (SPELL_UPDATE_COOLDOWN
     -- + UNIT_SPELLCAST_SUCCEEDED) with SetCooldown(0,0) before DurationObject feed
@@ -933,6 +926,8 @@ FeedShadowCooldown = function(frame, spellID)
       else
         frame._arcItemCDStart, frame._arcItemCDDur = nil, nil
       end
+      -- plain numbers keep IsShown plain; a category spell's durObj does not
+      ns.CooldownScripts.Tag(shadowCD, catSpellID, "main")
       if start and dur and start > 0 and dur > ITEM_GCD_THRESHOLD then
         shadowCD:SetCooldown(start, dur)
       elseif catID and catSpellID and C_Spell.GetSpellCooldownDuration then
@@ -986,6 +981,9 @@ FeedShadowCooldown = function(frame, spellID)
   frame._arcMaxChargesCached    = chargesInfo and chargesInfo.maxCharges or nil
 
   local shadowCD, chargeShadow = EnsureShadowCooldown(frame)
+  -- their IsShown turns secret once fed; Shown answers from this spell then
+  ns.CooldownScripts.Tag(shadowCD, spellID, "main")
+  ns.CooldownScripts.Tag(chargeShadow, spellID, "charge")
 
   -- MAIN shadow: feed GCD-stripped cooldown duration unconditionally.
   -- ignoreGCD=true makes the durObj exclude GCD, so during a pure-GCD
@@ -1032,8 +1030,8 @@ local function GetBinaryCooldownState(frame)
   -- FULL/READY: mainShown=false, chargeShown=false
   local shadowCD    = frame._arcCDMShadowCooldown
   local chargeShadow = frame._arcCDMChargeShadow
-  local isOnCooldown = shadowCD    and shadowCD:IsShown()    or false
-  local isRecharging = chargeShadow and chargeShadow:IsShown() or false
+  local isOnCooldown = ns.CooldownScripts.Shown(shadowCD)
+  local isRecharging = ns.CooldownScripts.Shown(chargeShadow)
   return isOnCooldown, isRecharging
 end
 
@@ -1288,7 +1286,7 @@ local function ApplyCooldownDesat(frame, iconTex, stateVisuals, hasActiveAuraDis
     -- charge in hand (main hidden) stays colored. _arcForceDesatValue lets
     -- the enforcement hook re-assert over Blizzard's plain/secret writes.
     local shadowCD = frame._arcCDMShadowCooldown
-    local desatVal = (shadowCD and shadowCD:IsShown()) and 1 or 0
+    local desatVal = (ns.CooldownScripts.Shown(shadowCD)) and 1 or 0
     frame._arcForceDesatValue = desatVal
     frame._arcBypassDesatHook = true
     SetDesat(iconTex, desatVal)
@@ -2356,10 +2354,10 @@ EnforceCooldownReadyGlow = function(frame, stateVisuals)
   end
 
   local shadowCD = frame._arcCDMShadowCooldown
-  local isOnCooldown = shadowCD and shadowCD:IsShown() or false
+  local isOnCooldown = ns.CooldownScripts.Shown(shadowCD)
 
   local chargeShadow = frame._arcCDMChargeShadow
-  local isRecharging = chargeShadow and chargeShadow:IsShown() or false
+  local isRecharging = ns.CooldownScripts.Shown(chargeShadow)
 
   local glowWhileCharges = stateVisuals.glowWhileChargesAvailable
 
@@ -2383,7 +2381,18 @@ end
 -- ═══════════════════════════════════════════════════════════════════
 -- INSTALL
 -- ═══════════════════════════════════════════════════════════════════
-ns.CDMEnhance.ApplyCooldownStateVisuals = NewApplyCooldownStateVisuals
+-- Every cooldown look change also tells Dynamic Cooldowns, whichever path ran
+-- it: Cooldown show/hide edges cannot be relied on (a charge spell crosses its
+-- depleted boundary without one; a secret-fed Cooldown's edges can come late or
+-- not at all). The layout dedupes on the rendered-alpha bucket and coalesces,
+-- so a call with no crossing costs one group lookup.
+ns.CDMEnhance.ApplyCooldownStateVisuals = function(frame, cfg, normalAlpha, stateVisuals)
+  NewApplyCooldownStateVisuals(frame, cfg, normalAlpha, stateVisuals)
+  local DL = frame and ns.CDMGroups and ns.CDMGroups.DynamicLayout
+  if DL and DL.NotifyCooldownCollapseChanged then
+    DL.NotifyCooldownCollapseChanged(frame)
+  end
+end
 
 ns.CooldownState.Apply                  = NewApplyCooldownStateVisuals
 ns.CooldownState.ApplyReadyState        = ApplyReadyState
@@ -2409,7 +2418,7 @@ function ns.CooldownState.ApplyUsabilityAlpha(frame, cfg)
   end
   -- On cooldown shadow events own alpha — skip, nothing to do here.
   local shadowCD = frame._arcCDMShadowCooldown
-  if shadowCD and shadowCD:IsShown() then return end
+  if ns.CooldownScripts.Shown(shadowCD) then return end
   -- Charge-recharging shadow also owns alpha. A multi-charge spell that's
   -- recharging (1-of-N charge spent) is still in the "cooldown visual"
   -- branch and is using cooldownAlpha. ApplyReadyState clobbers
@@ -2417,7 +2426,7 @@ function ns.CooldownState.ApplyUsabilityAlpha(frame, cfg)
   -- so range-check / usability events firing this helper would reset the
   -- opacity back to readyAlpha mid-recharge. Bail exactly like shadowCD.
   local chargeShadow = frame._arcCDMChargeShadow
-  if chargeShadow and chargeShadow:IsShown() then return end
+  if ns.CooldownScripts.Shown(chargeShadow) then return end
 
   local spellID = frame._arcCachedSpellID
                or (frame.cooldownInfo and (frame.cooldownInfo.overrideSpellID or frame.cooldownInfo.spellID))

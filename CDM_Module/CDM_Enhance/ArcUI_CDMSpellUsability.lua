@@ -222,7 +222,7 @@ function ns.CDMSpellUsability.OnRefreshIconColor(frame, cfg, spellID, isUsable, 
     -- When called from hook, allDepleted is pre-computed (with GCD guard applied).
     if allDepleted == nil then
         local shadowCD = frame._arcCDMShadowCooldown
-        allDepleted = shadowCD and shadowCD:IsShown() or false
+        allDepleted = ns.CooldownScripts.Shown(shadowCD)
     end
 
     -- RECHARGING: charge shadow shown but main shadow hidden (1+ charges, one recharging).
@@ -230,7 +230,7 @@ function ns.CDMSpellUsability.OnRefreshIconColor(frame, cfg, spellID, isUsable, 
     local isRecharging = false
     if not allDepleted then
         local chargeShadow = frame._arcCDMChargeShadow
-        isRecharging = chargeShadow and chargeShadow:IsShown() or false
+        isRecharging = ns.CooldownScripts.Shown(chargeShadow)
     end
 
     if allDepleted and su.useOnCooldownColor then
@@ -356,7 +356,7 @@ function ns.CDMSpellUsability.HookFrame(frame)
         end
 
         local shadowCD = self._arcCDMShadowCooldown
-        local allDepleted = shadowCD and shadowCD:IsShown() or false
+        local allDepleted = ns.CooldownScripts.Shown(shadowCD)
         if allDepleted and self.isOnGCD then allDepleted = false end
 
         -- On CD or recharging: CooldownState owns desat, don't apply usability color
@@ -370,7 +370,7 @@ function ns.CDMSpellUsability.HookFrame(frame)
             return
         end
         local chargeShadow = self._arcCDMChargeShadow
-        if chargeShadow and chargeShadow:IsShown() then
+        if ns.CooldownScripts.Shown(chargeShadow) then
             ApplyUsabilityDesat(self, iconTex, nil)
             return
         end
@@ -435,7 +435,7 @@ function ns.CDMSpellUsability.HookFrame(frame)
                 if state ~= "NOT_RANGE" then
                     local isUsable = (state == "USABLE")
                     local shadowCD = frame._arcCDMShadowCooldown
-                    local allDepleted = shadowCD and shadowCD:IsShown() or false
+                    local allDepleted = ns.CooldownScripts.Shown(shadowCD)
                     if allDepleted and frame.isOnGCD then allDepleted = false end
                     ns.CDMSpellUsability.UpdateGlow(frame, cfg, spellID, isUsable, allDepleted)
                 end
@@ -527,7 +527,7 @@ function ns.CDMSpellUsability.UpdateGlow(frame, cfg, spellID, isUsable, allDeple
             -- Use pre-computed allDepleted or compute from shadow
             if allDepleted == nil then
                 local shadowCD = frame._arcCDMShadowCooldown
-                allDepleted = shadowCD and shadowCD:IsShown() or false
+                allDepleted = ns.CooldownScripts.Shown(shadowCD)
                 -- GCD guard: use frame.isOnGCD — no API call needed
                 if allDepleted and frame.isOnGCD then
                     allDepleted = false

@@ -937,7 +937,8 @@ local function CreateArcAuraFrame(arcID, config)
                 ns.ArcAurasCooldown.FeedCooldown(fd)
             end
         end
-        cooldown:SetScript("OnCooldownDone", _cooldownOnDone)
+        -- on a child driver: a scripted Cooldown refuses secret durations
+        ns.CooldownScripts.Set(cooldown, "OnCooldownDone", _cooldownOnDone)
         
         -- CooldownFlash (matches CDM structure for CDMEnhance bling control)
         local cooldownFlash = CreateFrame("Frame", nil, frame)
@@ -1931,12 +1932,12 @@ local function ApplyItemCooldownToFrame(frame, itemID, slotID)
     if frame.Cooldown and frame.Cooldown.SetScript then
         if isOnCooldown then
             local aid = frame._arcAuraID
-            frame.Cooldown:SetScript("OnCooldownDone", function()
-                frame.Cooldown:SetScript("OnCooldownDone", nil)
+            ns.CooldownScripts.Set(frame.Cooldown, "OnCooldownDone", function()
+                ns.CooldownScripts.Set(frame.Cooldown, "OnCooldownDone", nil)
                 ArcAuras.UpdateArcItemFrame(frame, aid)
             end)
         else
-            frame.Cooldown:SetScript("OnCooldownDone", nil)
+            ns.CooldownScripts.Set(frame.Cooldown, "OnCooldownDone", nil)
         end
     end
 
@@ -5628,15 +5629,15 @@ local _arcAurasOnEvent = function(self, event, arg1)
                                     ApplyCooldownStateVisuals(frame, arcID, true)
                                     -- Set OnCooldownDone to trigger full ready-state rebuild
                                     local _arcID = arcID
-                                    frame.Cooldown:SetScript("OnCooldownDone", function()
-                                        frame.Cooldown:SetScript("OnCooldownDone", nil)
+                                    ns.CooldownScripts.Set(frame.Cooldown, "OnCooldownDone", function()
+                                        ns.CooldownScripts.Set(frame.Cooldown, "OnCooldownDone", nil)
                                         ArcAuras.UpdateArcItemFrame(frame, _arcID)
                                     end)
                                 else
                                     -- Not on cooldown (includes lockout items like Healthstone where
                                     -- duration=0.001 expires instantly). Always run full UpdateArcItemFrame
                                     -- so isLockedOut + IsUsableItem checks fire and apply correct visuals.
-                                    frame.Cooldown:SetScript("OnCooldownDone", nil)
+                                    ns.CooldownScripts.Set(frame.Cooldown, "OnCooldownDone", nil)
                                     ArcAuras.UpdateArcItemFrame(frame, arcID)
                                 end
                             end

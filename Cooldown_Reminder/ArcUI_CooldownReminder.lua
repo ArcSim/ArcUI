@@ -619,7 +619,8 @@ local function CreateTimerWidget(rec, kind)
     widget._rec = rec
     widget._kind = kind
     widget._bindToken = nil
-    widget:SetScript("OnCooldownDone", function(w) Engine:_OnTimerComplete(w) end)
+    -- on a child driver: a scripted Cooldown refuses secret durations
+    ns.CooldownScripts.Set(widget, "OnCooldownDone", function(w) Engine:_OnTimerComplete(w) end)
     return widget
 end
 
@@ -686,6 +687,9 @@ function Engine:_FeedRecordShadows(rec)
     -- we care about; the user entered this ID, nothing else.
     local spellID = rec.spellID
     if not spellID then return end
+    -- their IsShown turns secret once fed; Shown answers from this spell then
+    ns.CooldownScripts.Tag(cdWidget, spellID, "main")
+    ns.CooldownScripts.Tag(chargeWidget, spellID, "charge")
 
     if C_Spell.GetSpellCooldownDuration then
         local dur = C_Spell.GetSpellCooldownDuration(spellID, true)
@@ -722,8 +726,8 @@ function Engine:_EvaluateRecord(rec, source)
 
     self:_FeedRecordShadows(rec)
 
-    local mainShown   = rec.cdWidget     and rec.cdWidget:IsShown()     or false
-    local chargeShown = rec.chargeWidget and rec.chargeWidget:IsShown() or false
+    local mainShown   = ns.CooldownScripts.Shown(rec.cdWidget)
+    local chargeShown = ns.CooldownScripts.Shown(rec.chargeWidget)
     local state       = _ClassifyShadowState(mainShown, chargeShown)
     local lastState   = rec._lastShadowState
     rec._lastShadowState = state
@@ -880,7 +884,7 @@ function Engine:_ScheduleVerifiedItemReady(rec, lastState, state, source)
         -- reminder that no longer exists.
         if Engine.records[rec.spellID] ~= rec then return end
         FeedItemInvShadow(rec)
-        if rec.cdWidget and rec.cdWidget:IsShown() then
+        if ns.CooldownScripts.Shown(rec.cdWidget) then
             -- The real cooldown appeared inside the verify window: the
             -- READY was the windup/effect-window gap. Suppress the pulse
             -- and resume watching so the REAL ready fires later. (A
@@ -1008,12 +1012,12 @@ local function DestroyRecord(rec)
     rec._delayToken = (rec._delayToken or 0) + 1
     rec._delayPending = nil
     if rec.cdWidget then
-        rec.cdWidget:SetScript("OnCooldownDone", nil)
+        ns.CooldownScripts.Set(rec.cdWidget, "OnCooldownDone", nil)
         rec.cdWidget:SetParent(nil); rec.cdWidget:ClearAllPoints(); rec.cdWidget:Hide()
         rec.cdWidget = nil
     end
     if rec.chargeWidget then
-        rec.chargeWidget:SetScript("OnCooldownDone", nil)
+        ns.CooldownScripts.Set(rec.chargeWidget, "OnCooldownDone", nil)
         rec.chargeWidget:SetParent(nil); rec.chargeWidget:ClearAllPoints(); rec.chargeWidget:Hide()
         rec.chargeWidget = nil
     end
@@ -1076,8 +1080,8 @@ end
 function Engine:_AdoptInFlightCooldown(rec)
     if not rec or rec.watchToken then return end
     self:_FeedRecordShadows(rec)
-    local mainShown   = rec.cdWidget     and rec.cdWidget:IsShown()     or false
-    local chargeShown = rec.chargeWidget and rec.chargeWidget:IsShown() or false
+    local mainShown   = ns.CooldownScripts.Shown(rec.cdWidget)
+    local chargeShown = ns.CooldownScripts.Shown(rec.chargeWidget)
     if not mainShown and not chargeShown then return end  -- fully ready, nothing in flight
 
     rec.watchTokenCounter = rec.watchTokenCounter + 1
@@ -1399,8 +1403,8 @@ function Engine:_ProcessPendingBinds(reason)
             -- showing a cooldown or recharge is a watch doing its job --
             -- extend it another window instead.
             self:_FeedRecordShadows(rec)
-            local mainShown   = rec.cdWidget and rec.cdWidget:IsShown()
-            local chargeShown = rec.chargeWidget and rec.chargeWidget:IsShown()
+            local mainShown   = ns.CooldownScripts.Shown(rec.cdWidget)
+            local chargeShown = ns.CooldownScripts.Shown(rec.chargeWidget)
             if mainShown or chargeShown then
                 rec.bindStartTime = now
                 Log:Write("DEBUG", rec.spellID, "Cleanup: still on cooldown, watch extended")
@@ -1727,10 +1731,10 @@ function Engine:OnItemCooldownUpdate()
                 self:_EvaluateRecord(rec, "BAG_UPDATE_COOLDOWN")
             else
                 -- Not watching → check if the item is now on cooldown.
-                -- Feed the shadow and inspect cdWidget:IsShown() rather
+                -- Feed the shadow and inspect cdWidget's shown state rather
                 -- than making a separate API call.
                 FeedItemInvShadow(rec)
-                if rec.cdWidget and rec.cdWidget:IsShown() then
+                if ns.CooldownScripts.Shown(rec.cdWidget) then
                     self:_StartWatching(rec)
                 end
             end

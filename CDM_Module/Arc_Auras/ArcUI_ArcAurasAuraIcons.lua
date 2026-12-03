@@ -1183,14 +1183,16 @@ function AuraIcons.StyleActiveButton(btn, settings, sizeRef)
 
     -- CDM shadow on the button, same extents as CDMEnhance's holder shadow.
     -- Sized from sizeRef: rect reads inside the button partition are secret.
+    -- sizeRef only promises GetSize (Aura Groups pass a plain table).
     local cdmShadow = btn._arcCDMShadow
     if cdmShadow then
         local spec = ns.CDMShared and ns.CDMShared.GetCurrentSpecData
             and ns.CDMShared.GetCurrentSpecData()
-        local w = sizeRef and sizeRef:GetWidth()
-        if spec and spec.keepCDMStyle and not forceHide and w and w > 0 then
+        local w, h
+        if sizeRef and sizeRef.GetSize then w, h = sizeRef:GetSize() end
+        if spec and spec.keepCDMStyle and not forceHide and w and w > 0 and h then
             local mul = (settings and settings.shadowSize) or 1.0
-            local ox, oy = w * 0.18 * mul, sizeRef:GetHeight() * 0.16 * mul
+            local ox, oy = w * 0.18 * mul, h * 0.16 * mul
             cdmShadow:ClearAllPoints()
             cdmShadow:SetPoint("TOPLEFT", btn, "TOPLEFT", -ox, oy)
             cdmShadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", ox, -oy)

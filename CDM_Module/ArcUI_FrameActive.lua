@@ -77,6 +77,20 @@ local function AuraPresent(value)
     return value ~= 0
 end
 
+-- Is the CDM item's Cooldown running? Its IsShown turns secret once the game
+-- feeds it a secret duration. Aura and totem timers are covered by the other
+-- signals; a spell cooldown answers from the never-secret isActive.
+local function CooldownShown(frame, cd)
+    if not cd then return false end
+    local shown = cd:IsShown()
+    if not (issecretvalue and issecretvalue(shown)) then return shown end
+    if frame.wasSetFromAura == true then return false end
+    local ci = frame.cooldownInfo
+    local id = ci and (ci.overrideSpellID or ci.spellID)
+    local info = id and C_Spell.GetSpellCooldown(id)
+    return info ~= nil and info.isActive == true
+end
+
 -- ===================================================================
 -- UNIT_AURA LISTENER — registered ONLY while aidIndex has entries.
 -- Zero event dispatch when no aura frames are tracked.
@@ -230,7 +244,7 @@ local function OnAII_Cleared(frame)
 
     -- Compute what active state would be
     local cd = frame.Cooldown
-    local active = (cd and cd:IsShown()) or frame.totemData ~= nil
+    local active = CooldownShown(frame, cd) or frame.totemData ~= nil
     local newActive = active and true or false
 
     -- 50ms coalesce window. CDM's rebuild churn (spell override / refresh /
@@ -326,7 +340,7 @@ local function OnTotem_Deferred(frame)
         if not entries[frame] then return end
         -- Full check: any of cooldown shown, aura bound, totem present
         local cd = frame.Cooldown
-        local active = (cd and cd:IsShown())
+        local active = CooldownShown(frame, cd)
                     or AuraPresent(frame.auraInstanceID)
                     or frame.totemData ~= nil
         ApplyActive(entry, frame, active and true or false)
@@ -344,7 +358,7 @@ local function OnUnitAuraRemoved(entry, frame)
     -- Most of the time AII-Cleared lands immediately after.
     UpdateAID(entry, frame)
     local cd = frame.Cooldown
-    local active = (cd and cd:IsShown())
+    local active = CooldownShown(frame, cd)
                 or AuraPresent(frame.auraInstanceID)
                 or frame.totemData ~= nil
     ApplyActive(entry, frame, active and true or false)
@@ -379,13 +393,16 @@ local function InstallHooks(frame)
     frame._arcFAHooksInstalled = true
 
     if frame.Cooldown then
-        frame.Cooldown:HookScript("OnShow", function()
+        -- on a child driver: hooks on the Cooldown itself make the game refuse
+        -- CDM's own secret cooldown pushes
+        local CS = ns.CooldownScripts
+        CS.Hook(frame.Cooldown, "OnShow", function()
             if entries[frame] then OnCD_Show(frame) end
         end)
-        frame.Cooldown:HookScript("OnHide", function()
+        CS.Hook(frame.Cooldown, "OnHide", function()
             if entries[frame] then OnCD_Hide(frame) end
         end)
-        frame.Cooldown:HookScript("OnCooldownDone", function()
+        CS.Hook(frame.Cooldown, "OnCooldownDone", function()
             if entries[frame] then OnTotem_Deferred(frame) end
         end)
     end
@@ -464,7 +481,7 @@ function FA.Register(frame)
     end
 
     local cd = frame.Cooldown
-    entry.isActive = (cd and cd:IsShown())
+    entry.isActive = CooldownShown(frame, cd)
                   or AuraPresent(frame.auraInstanceID)
                   or frame.totemData ~= nil
     if not entry.isActive then entry.isActive = false end
@@ -532,7 +549,7 @@ function FA.RequestRecompute(frame)
     if not entry then return end
     UpdateAID(entry, frame)
     local cd = frame.Cooldown
-    local active = (cd and cd:IsShown())
+    local active = CooldownShown(frame, cd)
                 or AuraPresent(frame.auraInstanceID)
                 or frame.totemData ~= nil
     ApplyActive(entry, frame, active and true or false)

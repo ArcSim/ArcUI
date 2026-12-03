@@ -633,7 +633,7 @@ local function HookCDMFrameForAuraMap(frame, barNumber)
     -- Defer one tick so CDM's mixin handler clears totemData before our
     -- UpdateBarBuffInfo reads frame.totemData.
     if frame.Cooldown then
-      frame.Cooldown:HookScript("OnCooldownDone", function()
+      ns.CooldownScripts.Hook(frame.Cooldown, "OnCooldownDone", function()
         local hookData = hookedAuraFrames[frame]
         if not hookData or not next(hookData.barNumbers) then return end
         local bars = {}

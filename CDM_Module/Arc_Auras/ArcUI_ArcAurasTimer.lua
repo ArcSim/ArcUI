@@ -864,7 +864,8 @@ function ArcAurasTimer.CreateTimer(arcID, config)
     end
 
     -- OnCooldownDone: flip to ready when our timer's swipe completes.
-    frame.Cooldown:SetScript("OnCooldownDone", function()
+    -- on a child driver: a scripted Cooldown refuses secret durations
+    ns.CooldownScripts.Set(frame.Cooldown, "OnCooldownDone", function()
         local td = ArcAurasTimer.timers[arcID]
         if td then OnCooldownDone(td) end
     end)
@@ -1058,7 +1059,7 @@ function ArcAurasTimer.DestroyTimer(arcID)
     ArcAurasTimer.timers[arcID] = nil
 
     if td.frame and td.frame.Cooldown then
-        td.frame.Cooldown:SetScript("OnCooldownDone", nil)
+        ns.CooldownScripts.Set(td.frame.Cooldown, "OnCooldownDone", nil)
         td.frame.Cooldown:Clear()
     end
 

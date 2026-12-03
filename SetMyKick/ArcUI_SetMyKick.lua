@@ -373,8 +373,10 @@ local function InterruptReady()
 		interruptCD:SetDrawBling(false)
 		interruptCD:Show()
 	end
+	-- its IsShown turns secret once fed; Shown answers from the spell then
+	ns.CooldownScripts.Tag(interruptCD, id, "main")
 	interruptCD:SetCooldownFromDurationObject(dur, true)
-	return not interruptCD:IsShown()
+	return not ns.CooldownScripts.Shown(interruptCD)
 end
 
 local function TTSVoice()
