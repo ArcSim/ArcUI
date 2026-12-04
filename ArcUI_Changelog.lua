@@ -29,6 +29,16 @@ local C_DESC  = "ffb0b0b0"  -- entry description
 -- ===================================================================
 CL.versions = {
   {
+    version = "3.9.6",
+    sections = {
+      {
+        header = "Bug Fixes", color = C_FIX, items = {
+          { title = "Button Glow", desc = "The Button glow style no longer throws a stream of Lua errors in combat on patch 12.1.7." },
+        },
+      },
+    },
+  },
+  {
     version = "3.9.5",
     sections = {
       {

@@ -1,3 +1,9 @@
+## 3.9.6
+
+### Bug Fixes
+
+- **Button Glow** - The Button glow style no longer throws a stream of Lua errors in combat on patch 12.1.7.
+
 ## 3.9.5
 
 ### Improvements

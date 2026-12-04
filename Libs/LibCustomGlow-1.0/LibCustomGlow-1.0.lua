@@ -6,7 +6,7 @@ https://www.wowace.com/projects/libbuttonglow-1-0
 -- luacheck: globals CreateFromMixins ObjectPoolMixin CreateTexturePool CreateFramePool
 
 local MAJOR_VERSION = "ArcGlow-1.0"
-local MINOR_VERSION = 26
+local MINOR_VERSION = 28
 if not LibStub then error(MAJOR_VERSION .. " requires LibStub.") end
 local lib, oldversion = LibStub:NewLibrary(MAJOR_VERSION, MINOR_VERSION)
 if not lib then return end
@@ -573,7 +573,10 @@ local function bgUpdate(self, elapsed)
     -- ArcUI: skip alpha override when external forced alpha is active (secret-safe threshold curves)
     if self._arcForceAlpha then return end
     local cooldown = self:GetParent().cooldown;
-    local duration = cooldown and cooldown:IsShown() and cooldown:GetCooldownDuration()
+    -- a secret-fed Cooldown answers IsShown with a secret: never test it
+    local shown = cooldown and cooldown:IsShown()
+    if issecretvalue and issecretvalue(shown) then shown = nil end
+    local duration = shown and cooldown:GetCooldownDuration()
     if((not issecretvalue or not issecretvalue(duration)) and duration and duration > 3000) then
         self:SetAlpha(0.5);
     else
