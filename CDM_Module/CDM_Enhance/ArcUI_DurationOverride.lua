@@ -96,10 +96,10 @@ local function ResolveIcon(frame)
 end
 
 -- The slot's live durObj plus whether a totem occupies it: true / false when
--- the game lets us read it, nil when it is secret. GetTotemDuration never
--- returns nil (an empty slot gives a zero-length duration), so the object alone
--- proves nothing; the probe Cooldown's IsShown and haveTotem are both secret
--- while the totem slot is.
+-- the game lets us read it, nil when it is secret. A duration object alone
+-- proves nothing (the docs say an empty slot still returns one; an older test
+-- saw nil); the probe Cooldown's IsShown and haveTotem are both secret while
+-- the totem slot is.
 local function SlotState(slot)
     if not GetTotemDuration then return nil, false end
     local durObj = GetTotemDuration(slot)

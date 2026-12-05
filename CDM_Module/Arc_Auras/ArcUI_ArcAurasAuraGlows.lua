@@ -295,9 +295,11 @@ local function BuildPack(btn, styleKey, cfg, W, H)
         r:SetDegrees(-360); r:SetDuration(4)
     elseif styleKey == "AutoCast" then
         -- LCG autocast rebuilt as animations: 4 additive sparkles orbiting a
-        -- smoothed path through the button's corners
-        local half = (math.min(W, H) / 2 + 2) * s
-        local corners = { { -half, half }, { half, half }, { half, -half }, { -half, -half } }
+        -- smoothed path through the button's corners. The ring stays on the
+        -- edge and Scale only sizes the sparkles, as the library autocast on
+        -- CDM icons and the preview do (a scaled ring ran inside the icon).
+        local hw, hh = W / 2 + 2, H / 2 + 2
+        local corners = { { -hw, hh }, { hw, hh }, { hw, -hh }, { -hw, -hh } }
         for di = 1, 4 do
             local sx, sy = corners[di][1], corners[di][2]
             local tex = newTex()

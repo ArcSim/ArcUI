@@ -1,3 +1,10 @@
+## 3.9.7
+
+### Bug Fixes
+
+- **Cooldowns turn ready on time** - Icons no longer stay greyed out with no ready glow after a long cooldown ends in combat. They switch to ready the moment the cooldown finishes.
+- **Aura icon sparkle glow** - The AutoCast glow on aura icons stays around the icon's edge at any Scale. Scale now changes the sparkle size, as it does on cooldown icons.
+
 ## 3.9.6
 
 ### Bug Fixes

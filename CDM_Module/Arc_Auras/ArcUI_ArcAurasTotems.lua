@@ -139,8 +139,9 @@ function Totems.FeedSlot(arcID, fromDone)
     local cd    = frame.Cooldown
     if not cd then return false end
 
-    -- Feed the swipe from the duration OBJECT (secret-safe sink). It never
-    -- comes back nil: an empty slot gives a zero-length one, which clears.
+    -- Feed the swipe from the duration OBJECT (secret-safe sink). An empty slot
+    -- may give nil or a zero-length one (the docs say never nil, an older test
+    -- saw nil); both clear, and neither counts as occupied below.
     local durObj = GetTotemDuration and GetTotemDuration(slot)
     entry._feeding, entry._finishedInFeed = true, nil
     if durObj then

@@ -29,6 +29,17 @@ local C_DESC  = "ffb0b0b0"  -- entry description
 -- ===================================================================
 CL.versions = {
   {
+    version = "3.9.7",
+    sections = {
+      {
+        header = "Bug Fixes", color = C_FIX, items = {
+          { title = "Cooldowns turn ready on time", desc = "Icons no longer stay greyed out with no ready glow after a long cooldown ends in combat. They switch to ready the moment the cooldown finishes." },
+          { title = "Aura icon sparkle glow", desc = "The AutoCast glow on aura icons stays around the icon's edge at any Scale. Scale now changes the sparkle size, as it does on cooldown icons." },
+        },
+      },
+    },
+  },
+  {
     version = "3.9.6",
     sections = {
       {
