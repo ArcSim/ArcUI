@@ -3837,8 +3837,10 @@ local function PKOptionArgs()
         -- SETUP: the ping key and what it covers. Grouped so the three controls
         -- that describe one behaviour stay together at any panel width.
         setup = {
-            type = "group", name = "Ping Key", inline = true, order = 2, width = 0.49,
+            type = "group", name = "Ping Key", inline = true, order = 2,
             args = {
+                boxWidth = { type = "description", name = "", order = 999,
+                    dialogControl = "ArcUI_BoxWidth", arg = 0.49 },
                 pkEnabled = { type = "toggle", name = "Enable Ping Keys", width = 1.0, order = 1,
                     disabled = function() return not PKUsable() end,
                     get = function() return Cfg("pkEnabled") == true end,
@@ -3862,9 +3864,11 @@ local function PKOptionArgs()
         -- Auto-Ping has no checkbox: the toggle key IS the control, and a
         -- checkbox beside it just duplicated the same state.
         keyGroup = {
-            type = "group", name = "Auto-Ping", inline = true, order = 3, width = 0.49,
+            type = "group", name = "Auto-Ping", inline = true, order = 3,
             hidden = function() return not (PKUsable() and Cfg("pkEnabled")) end,
             args = {
+                boxWidth = { type = "description", name = "", order = 999,
+                    dialogControl = "ArcUI_BoxWidth", arg = 0.49 },
                 -- Row 2: the switch first, then the key that flips it. Reading
                 -- "Auto-Ping ... Toggle Auto-Ping" left to right says what the
                 -- key does without needing a caption under it.

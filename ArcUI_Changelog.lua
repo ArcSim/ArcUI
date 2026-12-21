@@ -29,6 +29,16 @@ local C_DESC  = "ffb0b0b0"  -- entry description
 -- ===================================================================
 CL.versions = {
   {
+    version = "3.9.8",
+    sections = {
+      {
+        header = "Bug Fixes", color = C_FIX, items = {
+          { title = "Pings page layout", desc = "The Ping Key and Auto-Ping boxes sit side by side again, whichever other addons you have installed." },
+        },
+      },
+    },
+  },
+  {
     version = "3.9.7",
     sections = {
       {

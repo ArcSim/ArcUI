@@ -7,23 +7,7 @@ local LibStub = LibStub
 local gui = LibStub("AceGUI-3.0")
 local reg = LibStub("AceConfigRegistry-3.0")
 
--- ARC LOCAL PATCH (version): this file is UPSTREAM 89 plus the ArcUI-only inline
--- group width patch further down (search "ARC LOCAL PATCH"). It ships as 90 so it
--- WINS the LibStub race.
---
--- Why: LibStub keeps whichever copy registers first at the highest minor, and a
--- typical live install has dozens of addons bundling stock 89. Several of them load
--- before ArcUI (AdvancedInterfaceOptions, AngryAssignments, Bartender4, ...), so a
--- stock copy won, our patch never registered, and ArcUI's panels silently lost their
--- side-by-side option boxes on exactly the accounts with the most addons.
---
--- Safe for everyone else: the behaviour change below is gated to appName == "ArcUI",
--- so every other addon gets stock 89 behaviour from this copy.
---
--- WHEN UPDATING THIS LIBRARY FROM UPSTREAM: take the new upstream file, re-apply the
--- inline width patch, and set MINOR to (new upstream minor + 1). Never leave it far
--- above upstream, or we suppress real library updates for every addon in the session.
-local MAJOR, MINOR = "AceConfigDialog-3.0", 90
+local MAJOR, MINOR = "AceConfigDialog-3.0", 89
 local AceConfigDialog, oldminor = LibStub:NewLibrary(MAJOR, MINOR)
 
 if not AceConfigDialog then return end
@@ -1150,30 +1134,7 @@ local function FeedOptions(appName, options,container,rootframe,path,group,inlin
 						GroupContainer = gui:Create("SimpleGroup")
 					end
 
-					-- ARC LOCAL PATCH (ArcUI only; re-apply if this lib is updated).
-					-- Upstream forces EVERY inline group to full width, so two
-					-- can never share a row. Honour a numeric `width` from the
-					-- option table when one is given -- AceGUI's Flow layout
-					-- already understands relative widths. No width in the
-					-- option table means the original "fill", so every existing
-					-- group is unaffected.
-					-- GATED TO ArcUI'S OWN OPTION TABLES: this copy registers at minor
-					-- 90 (see the header) so it serves EVERY addon in the session, and
-					-- a foreign addon carrying a numeric width on an inline group must
-					-- keep rendering exactly as it does under stock 89.
-					local groupWidth = (appName == "ArcUI")
-						and GetOptionsMemberValue("width", v, options, path, appName)
-						or nil
-					if type(groupWidth) == "number" and groupWidth > 0 and groupWidth <= 1 then
-						GroupContainer:SetRelativeWidth(groupWidth)
-						-- TOP-align it in the row. Flow centres a child on the row's
-						-- midline when alignoffset is nil, so two boxes of different
-						-- heights start at different Y. Only side-by-side groups take
-						-- this branch, so nothing else is affected.
-						GroupContainer.alignoffset = 0
-					else
-						GroupContainer.width = "fill"
-					end
+					GroupContainer.width = "fill"
 					GroupContainer:SetLayout("flow")
 					container:AddChild(GroupContainer)
 					FeedOptions(appName,options,GroupContainer,rootframe,path,v,true)

@@ -1,3 +1,9 @@
+## 3.9.8
+
+### Bug Fixes
+
+- **Pings page layout** - The Ping Key and Auto-Ping boxes sit side by side again, whichever other addons you have installed.
+
 ## 3.9.7
 
 ### Bug Fixes
