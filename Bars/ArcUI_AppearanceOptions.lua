@@ -1200,6 +1200,8 @@ local optionsFrameVisible = false
 
 optionsCleanupFrame:SetScript("OnEvent", function(self, event, arg1)
   if event == "ADDON_LOADED" then
+    -- Once only: every hook nests one call deeper, and enough of them overflow the stack.
+    self:UnregisterEvent("ADDON_LOADED")
     -- Hook into AceConfigDialog to detect panel close
     C_Timer.After(3, function()
       local AceConfigDialog = LibStub and LibStub("AceConfigDialog-3.0", true)

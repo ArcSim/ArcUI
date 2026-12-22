@@ -1,3 +1,9 @@
+## 3.9.8.a
+
+### Bug Fixes
+
+- **Options panel with many addons** - The options panel no longer breaks with a "C stack overflow" error when you have a lot of addons installed. This also fixes picking an Arc Manager Profile under Group Layout.
+
 ## 3.9.8
 
 ### Bug Fixes

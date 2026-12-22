@@ -29,6 +29,16 @@ local C_DESC  = "ffb0b0b0"  -- entry description
 -- ===================================================================
 CL.versions = {
   {
+    version = "3.9.8.a",
+    sections = {
+      {
+        header = "Bug Fixes", color = C_FIX, items = {
+          { title = "Options panel with many addons", desc = "The options panel no longer breaks with a \"C stack overflow\" error when you have a lot of addons installed. This also fixes picking an Arc Manager Profile under Group Layout." },
+        },
+      },
+    },
+  },
+  {
     version = "3.9.8",
     sections = {
       {
