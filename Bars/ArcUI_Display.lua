@@ -770,7 +770,10 @@ end
 local cachedCurrentSpec = nil
 local function GetCachedSpec()
   if cachedCurrentSpec == nil then
-    cachedCurrentSpec = GetSpecialization() or 0
+    -- No spec yet early at login: don't remember that, or spec-limited bars stop updating.
+    local spec = GetSpecialization()
+    if not spec or spec == 0 then return 0 end
+    cachedCurrentSpec = spec
   end
   return cachedCurrentSpec
 end

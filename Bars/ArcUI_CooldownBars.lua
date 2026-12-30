@@ -6627,8 +6627,10 @@ function ns.CooldownBars.ApplyAppearance(spellID, barType)
     end
   end
   
-  -- Show frame if tracking enabled
-  if cfg.tracking.enabled then
+  -- Timer bars have no update loop, so their hide rules are checked here.
+  if barType == "timer" then
+    UpdateTimerBar(barData)
+  elseif cfg.tracking.enabled then
     frame:Show()
   else
     frame:Hide()

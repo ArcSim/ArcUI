@@ -1,3 +1,10 @@
+## 3.9.9
+
+### Bug Fixes
+
+- **Bar text left on screen** - Bars limited to a spec no longer leave their duration text on screen, or stop updating, after some logins.
+- **Timer bars stay hidden** - Timer bars no longer reappear in town after you close the options or swap spec.
+
 ## 3.9.8.a
 
 ### Bug Fixes

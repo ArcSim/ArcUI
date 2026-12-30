@@ -29,6 +29,17 @@ local C_DESC  = "ffb0b0b0"  -- entry description
 -- ===================================================================
 CL.versions = {
   {
+    version = "3.9.9",
+    sections = {
+      {
+        header = "Bug Fixes", color = C_FIX, items = {
+          { title = "Bar text left on screen", desc = "Bars limited to a spec no longer leave their duration text on screen, or stop updating, after some logins." },
+          { title = "Timer bars stay hidden", desc = "Timer bars no longer reappear in town after you close the options or swap spec." },
+        },
+      },
+    },
+  },
+  {
     version = "3.9.8.a",
     sections = {
       {
